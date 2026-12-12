@@ -7,6 +7,7 @@ from agrivibe.agents.orchestrator.memory import AgriVibeState, FarmerContext, re
 from agrivibe.agents.orchestrator.prompts import SYSTEM_PROMPT
 from agrivibe.agents.orchestrator.tools import make_specialist_tools, save_requirements
 from agrivibe.core.mcp import FieldSat, pick_tools
+from agrivibe.agents.orchestrator.clarification import AskFirstMiddleware
 
 
 def build_orchestrator(
@@ -19,6 +20,7 @@ def build_orchestrator(
     checkpointer: Checkpointer = None,
     store: BaseStore | None = None,
     guardrails=(),
+    clarification_model=None,
 ):
     """Builds the orchestrator: the one agent the farmer talks to.
 
@@ -50,7 +52,15 @@ def build_orchestrator(
         model,
         tools=tools,
         system_prompt=fieldsat.prompt(SYSTEM_PROMPT),
-        middleware=[*guardrails, remember_the_farm],
+        middleware=[
+    *guardrails,
+    *(
+        [AskFirstMiddleware(clarification_model)]
+        if clarification_model is not None
+        else []
+    ),
+    remember_the_farm,
+],
         state_schema=AgriVibeState,
         context_schema=FarmerContext,
         checkpointer=checkpointer,
