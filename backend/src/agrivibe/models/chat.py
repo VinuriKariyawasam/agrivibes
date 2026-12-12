@@ -45,6 +45,10 @@ class ChatResponse(BaseModel):
     default="answered",
     description="Whether the request was answered or needs more information.",
    )
+    language: Literal["en", "si"] = Field(
+    default="en",
+    description="Detected language of the farmer's message.",
+)
     tools_called: list[str] = Field(
         description="Every tool the orchestrator called for this message, in order. The specialists are the ask_* tools."
     )
