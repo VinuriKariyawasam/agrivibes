@@ -137,7 +137,8 @@ def build_chat_service(settings: Settings, fieldsat: FieldSat) -> ChatService:
         knowledge_agent,
         advisory_agent,
         checkpointer=InMemorySaver(),
-        store=InMemoryStore(),
+store=InMemoryStore(),
+clarification_model=model,
         guardrails=[*orchestrator_guardrails(
             settings,
             openai_moderation(settings.openai_api_key.get_secret_value(), settings.moderation_model)

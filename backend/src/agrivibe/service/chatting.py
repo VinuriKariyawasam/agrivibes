@@ -64,11 +64,15 @@ class ChatService:
             trace_id, tracer = self.observability.new_trace()
         events = start_recording()  # guardrails and tool errors append here during the run
         result = await self.orchestrator.ainvoke(
-            # The empty findings clear the last question's evidence (see merge_findings).
-            {"messages": [{"role": "user", "content": message}], "findings": {}},
-            run_config("chat", thread_id, tracer, user_id, self.tags),
-            context=FarmerContext(user_id=user_id),
-        )
+    # The empty findings clear the last question's evidence.
+    {
+        "messages": [{"role": "user", "content": message}],
+        "findings": {},
+        "clarification_status": "answered",
+    },
+    run_config("chat", thread_id, tracer, user_id, self.tags),
+    context=FarmerContext(user_id=user_id),
+)
         if self.observability is not None and trace_id is not None:
             self.observability.record_events(trace_id, events)
         return ChatResponse(
@@ -76,6 +80,7 @@ class ChatService:
             user_id=user_id,
             thread_id=thread_id,
             answer=result["messages"][-1].text,
+            status=result.get("clarification_status", "answered"),
             tools_called=tools_called(current_turn(result["messages"])),
             requirements=result.get("requirements"),
             findings=result.get("findings") or {},
