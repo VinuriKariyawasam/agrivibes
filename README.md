@@ -46,3 +46,48 @@ cd backend && uv run pytest
 cd frontend && uv run pytest
 cd fieldsat && uv run pytest
 ```
+
+---
+
+## Final Project Extensions
+
+This fork implements Case 5 (Ask First) and Case 7
+(Language Layer - Sinhala).
+
+### Live application
+
+http://32.237.93.174:7860
+
+### Documentation
+
+- [Extension design](docs/extension.md)
+- [Evaluation report](docs/evaluation.md)
+- [Architecture diagrams](docs/architecture.md)
+- [Deployment guide](docs/deployment.md)
+
+### Verification
+
+- Backend: 86 automated tests passed.
+- FieldSat: 55 automated tests passed.
+- Frontend: 45 automated tests passed in fullstack test mode.
+- Golden dataset: 23 scenarios.
+- Full golden evaluation: 91.3%, followed by two successful
+  targeted retests.
+- CI smoke evaluation: 100%.
+- Production deployment: AWS EC2 with Docker Compose.
+
+### Local testing
+
+Run `uv sync` and `uv run pytest -q` from each service directory.
+
+For the frontend test suite, use fullstack test mode.
+
+The deployed application uses lesson2 mode.
+
+No additional environment variables are required specifically
+for the two extensions.
+
+### Demo video
+
+Video link pending.
+
