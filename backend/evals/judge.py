@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 JUDGE_PROMPT = """You are grading one answer from AgriVibe, an assistant for farmers in Sri Lanka.
 
 Decide whether the answer meets the RUBRIC. Judge only the rubric, nothing else.
+For numbered conversations, match each farmer turn to the assistant turn with the same number. Separate numbered assistant turns are separate replies, not one reply.
 {evidence_rule}
 
 QUESTION:

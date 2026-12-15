@@ -95,8 +95,26 @@ For example, "Minneriya" may answer an earlier question about the field.
 For spraying decisions, the problem means the pest, disease,
 symptom or specific reason for spraying, not simply "spraying".
 
-A question about the timing of routine top dressing already
-has a specific purpose and does not need another problem.
+Routine fertiliser application is a specific agricultural purpose.
+For routine fertilising decisions, extract nutrient management as the purpose
+when the farmer explicitly asks about fertilising. Do not invent a disease,
+deficiency, fertiliser type or application rate.
+
+Questions about established cultivation schedules, including
+when the first or second top dressing is due, are knowledge questions,
+even when a specific field is mentioned.
+
+For these schedule questions:
+- Set question_type to knowledge.
+- Extract the field if supplied.
+- Set problem to routine fertiliser scheduling.
+- Do not request another problem or field clarification.
+
+Questions about whether fertiliser should be applied under current
+weather or field conditions remain decision questions.
+
+Do not apply this exception to spraying decisions or requests
+requiring assessment of current field conditions.
 """
 
 

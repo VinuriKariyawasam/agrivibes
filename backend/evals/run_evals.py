@@ -55,6 +55,7 @@ class Runner:
         return {
             "answer": reply.answer,
             "tools": reply.tools_called,
+            "all_turn_tools": [r.tools_called for r in replies],
             "evidence": evidence_text(reply.findings),
             "guardrails": reply.guardrails,
             "statuses": [r.status for r in replies],
@@ -90,8 +91,8 @@ class Runner:
         )
         if all(ok for ok, _ in checks.values()):
             verdict = await self.judge.grade(
-                "\n".join([item.input, *item.follow_ups]),
-                "\n".join(output["turn_answers"]),
+                "\n".join(f"Turn {i}: Farmer: {message}" for i, message in enumerate([item.input, *item.follow_ups], 1)),
+                "\n".join(f"Turn {i}: Assistant: {answer}" for i, answer in enumerate(output["turn_answers"], 1)),
                 item.rubric,
                 output["evidence"],
             )
