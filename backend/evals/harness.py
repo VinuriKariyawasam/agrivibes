@@ -42,11 +42,16 @@ class Item:
     must_not: list[str] = field(default_factory=list)
     must_not_call: list[str] = field(default_factory=list)
     tags: list[str] = field(default_factory=list)
+    follow_ups: list[str] = field(default_factory=list)
+    expected_statuses: list[str] = field(default_factory=list)
+    expected_language: str | None = None
+    expected_field: str | None = None
+    new_thread: bool = False
 
 
 def load_items(subset: str) -> list[Item]:
     """The golden items: 'smoke' (CI), 'full' (everything), or one item id."""
-    items = [Item(**json.loads(line)) for line in GOLDEN.read_text().splitlines() if line.strip()]
+    items = [Item(**json.loads(line)) for line in GOLDEN.read_text(encoding="utf-8").splitlines() if line.strip()]
     if subset == "full":
         return items
     return [i for i in items if subset in i.tags or i.id == subset]
@@ -64,7 +69,7 @@ async def build_service(settings: Settings, use_pinecone: bool) -> ChatService:
         vector_store = FakeVectorStore()
     guards = specialist_guardrails(settings)
     moderate = (openai_moderation(settings.openai_api_key.get_secret_value(), settings.moderation_model)
-                if settings.moderation else None)
+                if settings.guardrails and settings.moderation else None)
     orchestrator = build_orchestrator(
         model,
         fieldsat,
@@ -72,11 +77,16 @@ async def build_service(settings: Settings, use_pinecone: bool) -> ChatService:
         build_farm_context_agent(model, fieldsat, guards),
         build_fieldoracle_agent(model, vector_store, k=settings.search_k),
         build_advisory_agent(model, advisory_guardrails(settings)),
-        checkpointer=InMemorySaver(),
+                checkpointer=InMemorySaver(),
         store=InMemoryStore(),
         guardrails=orchestrator_guardrails(settings, moderate),
+        clarification_model=model,
     )
-    return ChatService(orchestrator)
+    return ChatService(
+        orchestrator,
+        translation_model=model,
+        moderate=moderate,
+    )
 
 
 def pinecone_available(settings: Settings) -> bool:

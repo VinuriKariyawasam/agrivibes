@@ -110,13 +110,15 @@ class ChatService:
 
             try:
                 # Check the original input before calling the LLM.
-                if self.moderate is not None:
-                    if await self.moderate(agent_message):
-                        record(
-                            "input_flagged",
-                            "Sinhala input flagged before translation",
-                        )
-                        failure = REFUSAL
+                if (
+                    self.moderate is not None
+                    and await self.moderate(agent_message)
+                ):
+                    record(
+                        "input_flagged",
+                        "Sinhala input flagged before translation",
+                    )
+                    failure = REFUSAL
 
                 if failure is None:
                     if self.translation_model is None:
@@ -132,7 +134,7 @@ class ChatService:
 
                     agent_message = redact_phones(agent_message)
 
-            except Exception:
+            except Exception:  # noqa: BLE001 - fail safely on translation or moderation errors
                 record(
                     "translation_input_failed",
                     "Unable to process Sinhala input safely",

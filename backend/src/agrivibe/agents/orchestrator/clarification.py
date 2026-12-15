@@ -1,18 +1,16 @@
+
 """Case 5: Ask First — clarification requirements."""
-
-from typing import Literal
-
-from pydantic import BaseModel, Field
 
 import json
 import logging
+from typing import Literal
 
 from langchain.agents.middleware import AgentMiddleware, hook_config
 from langchain_core.messages import AIMessage, HumanMessage
+from pydantic import BaseModel, Field
 
 from agrivibe.agents.orchestrator.memory import AgriVibeState
 from agrivibe.core.guardrails import redact_phones
-
 
 MAX_CLARIFICATIONS = 2
 
@@ -43,13 +41,15 @@ def missing_information(
 
     missing = []
 
-    if assessment.question_type in ("field_state", "decision"):
-        if not assessment.field and not saved_field:
-            missing.append("field")
+    if (
+        assessment.question_type in ("field_state", "decision")
+        and not assessment.field
+        and not saved_field
+    ):
+        missing.append("field")
 
-    if assessment.question_type == "decision":
-        if not assessment.problem:
-            missing.append("problem")
+    if assessment.question_type == "decision" and not assessment.problem:
+        missing.append("problem")
 
     return missing
 
@@ -63,6 +63,7 @@ def clarification_question(missing: str) -> str:
     }
 
     return questions[missing]
+
 
 CLASSIFICATION_PROMPT = """
 You classify farmer requests for an agricultural advisory system.
@@ -94,9 +95,28 @@ For example, "Minneriya" may answer an earlier question about the field.
 For spraying decisions, the problem means the pest, disease,
 symptom or specific reason for spraying, not simply "spraying".
 
-A question about the timing of routine top dressing already
-has a specific purpose and does not need another problem.
+Routine fertiliser application is a specific agricultural purpose.
+For routine fertilising decisions, extract nutrient management as the purpose
+when the farmer explicitly asks about fertilising. Do not invent a disease,
+deficiency, fertiliser type or application rate.
+
+Questions about established cultivation schedules, including
+when the first or second top dressing is due, are knowledge questions,
+even when a specific field is mentioned.
+
+For these schedule questions:
+- Set question_type to knowledge.
+- Extract the field if supplied.
+- Set problem to routine fertiliser scheduling.
+- Do not request another problem or field clarification.
+
+Questions about whether fertiliser should be applied under current
+weather or field conditions remain decision questions.
+
+Do not apply this exception to spraying decisions or requests
+requiring assessment of current field conditions.
 """
+
 
 async def assess_question(
     model,
@@ -112,6 +132,7 @@ async def assess_question(
         {"role": "system", "content": CLASSIFICATION_PROMPT},
         {"role": "user", "content": message},
     ])
+
 
 logger = logging.getLogger(__name__)
 

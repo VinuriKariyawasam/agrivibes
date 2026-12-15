@@ -8,9 +8,10 @@ from agrivibe.core.language import (
     detect_language,
     load_glossary,
     preserves_critical_values,
-    translate_input,
     translate_answer,
+    translate_input,
 )
+
 
 @pytest.fixture
 def anyio_backend():
