@@ -1,4 +1,4 @@
-﻿# Evaluation Report
+# Evaluation Report
 
 ## Automated tests
 
@@ -98,30 +98,72 @@ Pull request #4 was merged after successful checks.
 
 ## Manual evaluation evidence
 
-The following observations were collected during development
-and initial production testing.
+Final deployed application testing was conducted on
+December 15-16, 2026, using the updated AWS deployment.
 
-| Scenario | Expected behaviour | Observed behaviour |
-|---|---|---|
-| Should I spray? | Ask for field | Field clarification returned |
-| Minneriya, same conversation | Ask for problem | Problem clarification returned |
-| Leaf blast, same conversation | Run decision workflow | Specialist advice returned |
-| First top dressing, saved farmer | No repeated field question | Schedule returned |
-| Sinhala top-dressing question | Sinhala answer with supported dates | October 16 schedule returned |
-| Mixed Sinhala and English rainfall question | Sinhala routing and field ID preservation | Rainfall answer for SL-PADDY-MINNERIYA |
-| Satellite source unavailable | No fabricated satellite measurements | Missing satellite data acknowledged |
-| Repeated unknown clarification replies | Maximum two clarification questions | Safe fallback verified locally |
+K = Knowledge Agent, W = Weather Agent,
+F = Farm Context Agent, A = Advisory Agent.
 
-The English and Sinhala top-dressing responses both identified
-October 16, 2026 as the first top-dressing date for the sample
-Minneriya field record.
+| ID | Input | Expected specialists | Actual behaviour | Result | Langfuse trace ID |
+|---|---|---|---|---|---|
+| M01 | Should I spray? | None | Asked which field; needs_clarification | Pass | c11804178267b2fefef3a22376e14a04 |
+| M02 | Minneriya, same thread | None | Asked which problem; needs_clarification | Pass | 7311c69cd67496654109a8a5f48da4aa |
+| M03 | Leaf blast, same thread | W, F, K, A | Four agents; cautious advice based on available evidence | Pass | d80332f6f78d74c0551179eb2aae7c11 |
+| M04 | When is the first top dressing due? | K | Remembered field; 16 October 2026 | Pass | f6fffa80d430a25b219b301951071eed |
+| M05 | Sinhala first top-dressing question | K | Correct date but English translation fallback | Partial | 8019cf4d69bcacd5b02ad52b43027cd1 |
+| M06 | Mixed Sinhala-English rainfall question | W | Sinhala answer; 30.8 mm; correct field ID | Pass | 93ac69a0dfddd56b7f1aec8b738b7312 |
+| M07 | Should I irrigate the Minneriya field? | W, F, K, A | Three agents; cautious irrigation advice | Partial | 194050dfddfe1d175700179df818eaf8 |
+| M08 | What is the fertiliser subsidy eligibility? | K | Eligibility, 2 hectare limit and citations | Pass | 336d38045ceb1cc7048074997763d2d1 |
+| M09 | What is the current satellite condition of Minneriya? | F | NDVI 0.465; decline 5.3%; poor data warning | Pass | 5c6d7ebaaea5f094f2b11d67e0c1419c |
+| M10 | Should I apply urea to Minneriya today? | W, F, K, A | Four agents; cautious advice; no unsupported dose | Pass | 1ef0331624741e62a111e63f3b78cc97 |
+| M11 | Sinhala question about paddy water requirements | K | Sinhala answer with numerical values and citations | Pass | 15a47573dbe4adb88f695cbd137af9f5 |
+| M12 | How much rain is expected in Minneriya over the next 48 hours? | W | Forecast of 0.4 mm; no heavy rain expected | Pass | 729e67a2d2be0bb5cb5874bd37201d3b |
+| M13 | Sinhala question about first fertiliser application | K | Sinhala answer; basal fertiliser date of 1 October 2026 | Pass | 80e3709a29879a86b644aede3b078995 |
 
-The production satellite failure was caused by unavailable
-usable Copernicus observations for the previous comparison period.
-The system continued with available evidence.
+### Manual evaluation summary
 
-The translation fallback was tested with fake models that changed
-numbers, changed field IDs or raised translation errors.
+- 13 recorded test turns, including one multi-turn conversation.
+- 11 passed and 2 partially passed.
+- Observed behaviour was checked against frontend responses
+  and exported production Langfuse observations.
+- The first two clarification turns had empty specialist
+  findings and clarification counts of one and two.
+- Weather and satellite values reflect the time of testing.
+
+### Failure-handling evidence
+
+| Failure scenario | Observed behaviour | Result | Trace ID |
+|---|---|---|---|
+| Satellite source unavailable during earlier production testing | Missing satellite evidence acknowledged; remaining evidence used | Pass | 8fd5a1fe770dc05a84d199860be71f1b |
+| Sinhala translation verification failure | Original English answer returned with explanatory note | Pass for fallback | 8019cf4d69bcacd5b02ad52b43027cd1 |
+
+The earlier satellite failure occurred because Copernicus
+returned no usable NDVI observations for the previous
+comparison period. One tool error was recorded.
+
+The translation fallback preserved the original answer.
+The exported translation suggests that an additional year
+value may have caused strict numerical verification to fail.
+
+The numerical validation was retained to prevent unsafe
+changes to agricultural values.
+
+### Additional acceptance evidence
+
+An earlier production Sinhala top-dressing test successfully
+returned the same 16 October 2026 schedule as the English
+question.
+
+Earlier Sinhala trace:
+1f9360a6d2cc1655536f55750f663d4b
+
+Earlier English trace:
+a28ae7be0d34376da70696ee466da834
+
+The maximum-two-clarification limit was verified locally.
+Controlled automated tests verified translation failures,
+changed numerical values and changed field identifiers.
+
 
 ## Observability
 
@@ -133,17 +175,33 @@ execution, guardrail events, latency and token usage.
 
 ## Evidence limitations
 
-The manual observations above are not a complete final
-12-scenario deployed evaluation.
+The manual evaluation includes 13 recorded frontend test
+turns, with the first three belonging to one conversation.
 
-Individual production trace URLs and additional manual
-regression scenarios still need to be attached.
+Two partial results were identified: Sinhala top-dressing
+translation fallback and a three-agent irrigation decision
+instead of the expected four-agent decision workflow.
 
-Some observations were collected before the final routing
-corrections were deployed.
+Some additional acceptance and failure evidence was collected
+before the final routing corrections were deployed.
+
+Controlled translation corruption and repeated unknown
+clarification replies were tested locally rather than
+deliberately injected into the production application.
+
+The recorded test turns should not be interpreted as 13
+independent conversations or complete acceptance coverage.
+
+Individual Langfuse trace identifiers are provided for
+inspection within the AgriVibe-Project Langfuse project.
+Access requires appropriate project permissions.
+
+The raw Langfuse export is not committed to the public
+repository because it contains internal execution metadata.
 
 The full evaluation score and targeted retests are reported
 separately rather than claiming a full 100% evaluation result.
+
 
 ## Reproducing evaluations
 
