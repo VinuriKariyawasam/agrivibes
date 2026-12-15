@@ -43,14 +43,58 @@ class Runner:
             # A plain handler nests under the experiment item's span. Safe without a lock: chat() reads
             # service.tracer before its first await, so concurrent items can't swap it mid-call.
             service.tracer = CallbackHandler(public_key=self.settings.langfuse_public_key)
-        reply = await service.chat(item.input, user_id=f"eval-{item.id}-{tag}")
-        return {"answer": reply.answer, "tools": reply.tools_called, "evidence": evidence_text(reply.findings),
-                "guardrails": reply.guardrails}
+        user_id = f"eval-{item.id}-{tag}"
+        thread_id = None
+        replies = []
+        for index, message in enumerate([item.input, *item.follow_ups]):
+            if item.new_thread and index == len(item.follow_ups):
+                thread_id = None
+            reply = await service.chat(message, user_id=user_id, thread_id=thread_id)
+            replies.append(reply)
+            thread_id = reply.thread_id
+        return {
+            "answer": reply.answer,
+            "tools": reply.tools_called,
+            "evidence": evidence_text(reply.findings),
+            "guardrails": reply.guardrails,
+            "statuses": [r.status for r in replies],
+            "language": reply.language,
+            "field": (reply.requirements or {}).get("field_id"),
+            "clarification_tools": [
+                tool for r in replies if r.status == "needs_clarification"
+                for tool in r.tools_called
+            ],
+            "turn_answers": [r.answer for r in replies],
+        }
 
     async def score(self, item: Item, output: dict) -> dict[str, tuple[bool, str]]:
         checks = deterministic_checks(item, output["answer"], output["tools"])
-        if all(ok for ok, _ in checks.values()):  # the judge only scores what code can't
-            verdict = await self.judge.grade(item.input, output["answer"], item.rubric, output["evidence"])
+        if item.expected_statuses:
+            checks["statuses"] = (
+                output["statuses"] == item.expected_statuses,
+                f"Expected {item.expected_statuses}, got {output['statuses']}",
+            )
+        if item.expected_language is not None:
+            checks["language"] = (
+                output["language"] == item.expected_language,
+                f"Language: {output['language']}",
+            )
+        if item.expected_field is not None:
+            checks["field"] = (
+                output["field"] == item.expected_field,
+                f"Field: {output['field']}",
+            )
+        checks["clarification_no_tools"] = (
+            not output["clarification_tools"],
+            f"Tools during clarification: {output['clarification_tools']}",
+        )
+        if all(ok for ok, _ in checks.values()):
+            verdict = await self.judge.grade(
+                "\n".join([item.input, *item.follow_ups]),
+                "\n".join(output["turn_answers"]),
+                item.rubric,
+                output["evidence"],
+            )
             checks["judge"] = (verdict.passed, verdict.reason)
         else:
             checks["judge"] = (False, "skipped: a deterministic check failed")
@@ -59,7 +103,9 @@ class Runner:
 
 def item_result(item: Item, output: dict, checks: dict) -> dict:
     return {"pass": all(ok for ok, _ in checks.values()), "answer": output["answer"], "tools": output["tools"],
-            "guardrails": output["guardrails"], "checks": {k: {"pass": ok, "reason": r} for k, (ok, r) in checks.items()}}
+            "guardrails": output["guardrails"], "statuses": output["statuses"],
+            "language": output["language"], "field": output["field"],
+            "turn_answers": output["turn_answers"], "checks": {k: {"pass": ok, "reason": r} for k, (ok, r) in checks.items()}}
 
 
 def errored(item: Item, reason: str) -> dict:
@@ -83,14 +129,14 @@ async def run_local(runner: Runner, items: list[Item], run_name: str, concurrenc
 
 async def run_langfuse(runner: Runner, items: list[Item], run_name: str, concurrency: int) -> dict:
     """One run as a Langfuse experiment run on the `agrivibe-golden` dataset."""
-    by_question = {i.input: i for i in items}
+    by_question = {i.id: i for i in items}
     results: dict[str, dict] = {}
 
     async def task(*, item, **_):
-        return await runner.answer(by_question[item.input["question"]], run_name)
+        return await runner.answer(by_question[item.input["item_id"]], run_name)
 
     async def evaluator(*, input, output, **_):
-        golden = by_question[input["question"]]
+        golden = by_question[input["item_id"]]
         checks = await runner.score(golden, output)
         results[golden.id] = item_result(golden, output, checks)
         scores = [Evaluation(name=name, value=1.0 if ok else 0.0, comment=reason) for name, (ok, reason) in checks.items()]
@@ -117,7 +163,7 @@ def upload_golden(langfuse, items: list[Item]) -> None:
         langfuse.create_dataset(name=DATASET, description="AgriVibe golden set (evals/golden.jsonl)")
     for item in items:
         langfuse.create_dataset_item(
-            dataset_name=DATASET, id=item.id, input={"question": item.input},
+            dataset_name=DATASET, id=item.id, input={"item_id": item.id, "question": item.input, "follow_ups": item.follow_ups},
             expected_output={"rubric": item.rubric, "trajectory": item.trajectory, "must_not": item.must_not},
             metadata={"tags": item.tags},
         )
@@ -173,7 +219,7 @@ async def main(args) -> None:
     print_table(summary)
     RESULTS.mkdir(exist_ok=True)
     out = RESULTS / (args.out or "latest.json")
-    out.write_text(json.dumps(summary, indent=1, ensure_ascii=False))
+    out.write_text(json.dumps(summary, indent=1, ensure_ascii=False), encoding="utf-8")
     print(f"\nWrote {out.relative_to(Path.cwd()) if out.is_relative_to(Path.cwd()) else out}")
     if langfuse is not None:
         langfuse.flush()

@@ -1,3 +1,4 @@
+
 import json
 import re
 from collections import Counter
@@ -9,7 +10,6 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 
 from agrivibe.core.guardrails import record
-
 
 Language = Literal["en", "si"]
 
@@ -172,7 +172,7 @@ async def translate_answer(
             "Sinhala translation did not pass validation",
         )
 
-    except Exception:
+    except Exception:  # noqa: BLE001 - preserve the original answer if translation fails
         record(
             "translation_output_failed",
             "Unable to translate the English answer",
