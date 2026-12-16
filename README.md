@@ -89,5 +89,7 @@ for the two extensions.
 
 ### Demo video
 
-Video link pending.
+[Watch the AgriVibe Final Project Demo](https://drive.google.com/file/d/1WynQi4nZ4vWAHfx70YrLhWg56XNLwC8p/view?usp=sharing)
+
+Duration: 7 minutes and 46 seconds.
 
